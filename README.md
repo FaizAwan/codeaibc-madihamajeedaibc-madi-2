@@ -1,2 +1,5 @@
-# codeaibc-madihamajeedaibc-madi-2
-madi by madiha
+# madi
+
+Built by **madiha** with CodeAIBC Studio.
+
+Live website: https://codeaibc.commandercity.org/madihamajeedaibc/madi-2/
