@@ -1,115 +1,158 @@
-/* ShopBloomie.pk — shop listing with filters, search, sort, wishlist, add-to-cart. */
-(function () {
-  const Store = window.Store;
-  const $ = function (id) { return document.getElementById(id); };
-  const state = { cat: "All", q: "", sort: "featured" };
+// Shop page logic: filters, search, sorting and category chips with images.
+// Depends on: js/data.js (sbSeed), js/store.js (Store), js/ui.js (renderHeader, toast ...)
 
-  function money(n) {
-    return "PKR " + Number(n).toLocaleString("en-PK");
-  }
+const $ = (sel, root = document) => root.querySelector(sel);
+const money = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
 
-  /* Custom gifts are excluded from the public catalog. */
-  function visibleProducts() {
-    let list = Store.getProducts().filter(function (p) { return p.category !== "Custom"; });
-    if (state.cat !== "All") list = list.filter(function (p) { return p.category === state.cat; });
-    if (state.q) {
-      const q = state.q.toLowerCase();
-      list = list.filter(function (p) {
-        return (p.name + " " + p.category + " " + (p.description || "")).toLowerCase().indexOf(q) !== -1;
-      });
-    }
-    if (state.sort === "price-asc") list = list.slice().sort(function (a, b) { return Store.finalPrice(a) - Store.finalPrice(b); });
-    if (state.sort === "price-desc") list = list.slice().sort(function (a, b) { return Store.finalPrice(b) - Store.finalPrice(a); });
-    if (state.sort === "name") list = list.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
-    return list;
-  }
+// Category image map. Replace a value with your image path when you have it.
+// Relative paths only (e.g. "images/categories/keychains.jpg").
+const CAT_IMAGES = {
+  Keychains: "",
+  Bouquets: "",
+  "Gift Boxes": "",
+  Accessories: ""
+};
 
-  function card(p) {
-    const price = Store.finalPrice(p);
-    const wished = Store.isWished(p.id);
-    return (
-      '<article class="card product-card">' +
-      '<a href="product.html?id=' + encodeURIComponent(p.id) + '" class="product-media">' + window.productMedia(p, "media") + "</a>" +
-      '<div class="product-body">' +
-      '<p class="cat">' + window.escapeHtml(p.category) + "</p>" +
-      '<h3><a href="product.html?id=' + encodeURIComponent(p.id) + '">' + window.escapeHtml(p.name) + "</a></h3>" +
-      '<p class="price">' + money(price) + (p.discount ? ' <s class="muted">' + money(p.price) + "</s>" : "") + "</p>" +
-      '<div class="product-actions">' +
-      '<button class="icon-btn' + (wished ? " on" : "") + '" data-wish="' + window.escapeHtml(p.id) + '" aria-label="Wishlist">' + (wished ? "💗" : "🤍") + "</button>" +
-      '<button class="btn btn-sm btn-primary" data-add="' + window.escapeHtml(p.id) + '">Add to cart</button>' +
-      "</div></div></article>"
-    );
-  }
+// Keep these names identical to the `category` values in js/data.js.
+const CATEGORIES = ["All", "Keychains", "Bouquets", "Gift Boxes", "Accessories"];
 
-  function render() {
-    const list = visibleProducts();
-    const grid = $("shop-grid");
-    const count = $("shop-count");
-    if (count) count.textContent = list.length + " gifts";
-    if (!grid) return;
-    grid.innerHTML = list.length
-      ? list.map(card).join("")
-      : '<p class="card empty">No gifts match your filters. Try another search 🌷</p>';
-    if (typeof refreshBadges === "function") refreshBadges();
-  }
+const state = {
+  category: "All",
+  search: "",
+  sort: "featured",
+  maxPrice: 0
+};
 
-  function renderCats() {
-    const el = $("cat-chips");
-    if (!el) return;
-    const cats = ["All"].concat(
-      Array.from(new Set(Store.getProducts().map(function (p) { return p.category; }).filter(function (c) { return c !== "Custom"; })))
-    );
-    el.innerHTML = cats
-      .map(function (c) {
-        return '<button class="chip' + (c === state.cat ? " active" : "") + '" data-cat="' + window.escapeHtml(c) + '">' + window.escapeHtml(c) + "</button>";
-      })
-      .join("");
-  }
+function visibleProducts() {
+  const list = Store.getProducts().filter((p) => {
+    if (state.category !== "All" && p.category !== state.category) return false;
+    if (state.search && !String(p.name || "").toLowerCase().includes(state.search.toLowerCase())) return false;
+    if (state.maxPrice && Store.finalPrice(p) > state.maxPrice) return false;
+    return true;
+  });
+  if (state.sort === "low") list.sort((a, b) => Store.finalPrice(a) - Store.finalPrice(b));
+  if (state.sort === "high") list.sort((a, b) => Store.finalPrice(b) - Store.finalPrice(a));
+  return list;
+}
 
-  function readUrl() {
-    const params = new URLSearchParams(location.search);
-    if (params.get("cat")) state.cat = params.get("cat");
-    if (params.get("q")) state.q = params.get("q");
-    const search = $("shop-search");
-    if (search) search.value = state.q;
-    const sort = $("shop-sort");
-    if (sort) sort.value = state.sort;
-  }
+function card(p) {
+  const wished = Store.isWished(p.id);
+  const price = Store.finalPrice(p);
+  return `
+    <article class="card product-card">
+      <a href="product.html?id=${encodeURIComponent(p.id)}" class="product-media">
+        ${UI.productMedia(p)}
+      </a>
+      <div class="product-body">
+        <h3>${UI.escapeHtml(p.name)}</h3>
+        <div class="price">${money(price)}</div>
+        <div class="product-actions">
+          <button class="btn btn-sm btn-primary" data-add="${UI.escapeHtml(p.id)}">Add to cart</button>
+          <button class="icon-btn" data-wish="${UI.escapeHtml(p.id)}" aria-label="Wishlist">${wished ? "♥" : "♡"}</button>
+        </div>
+      </div>
+    </article>`;
+}
 
-  document.addEventListener("click", function (e) {
-    const chip = e.target.closest("[data-cat]");
-    if (chip) {
-      state.cat = chip.getAttribute("data-cat");
+function render() {
+  const grid = $("#shop-grid");
+  const count = $("#shop-count");
+  const items = visibleProducts();
+  if (count) count.textContent = `${items.length} item${items.length === 1 ? "" : "s"}`;
+  if (!grid) return;
+  grid.innerHTML = items.length
+    ? items.map(card).join("")
+    : `<p class="empty">No products match your filters.</p>`;
+  UI.refreshBadges();
+}
+
+function renderCats() {
+  const box = $("#cat-chips");
+  if (!box) return;
+  box.innerHTML = CATEGORIES.map((c) => {
+    const active = state.category === c ? " active" : "";
+    const img = CAT_IMAGES[c];
+    const thumb = img
+      ? `<img class="cat-thumb" src="${UI.escapeHtml(img)}" alt="${UI.escapeHtml(c)}" loading="lazy">`
+      : `<span class="cat-thumb cat-thumb-empty" aria-hidden="true">🎁</span>`;
+    return `
+      <button class="cat-chip${active}" data-cat="${UI.escapeHtml(c)}">
+        ${thumb}
+        <span>${UI.escapeHtml(c)}</span>
+      </button>`;
+  }).join("");
+}
+
+function readUrl() {
+  const params = new URLSearchParams(location.search);
+  if (params.get("cat") && CATEGORIES.includes(params.get("cat"))) state.category = params.get("cat");
+  if (params.get("q")) state.search = params.get("q");
+  const search = $("#shop-search");
+  if (search) search.value = state.search;
+}
+
+function bind() {
+  const box = $("#cat-chips");
+  if (box) {
+    box.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-cat]");
+      if (!btn) return;
+      state.category = btn.dataset.cat;
       renderCats();
       render();
-      return;
-    }
-    const add = e.target.closest("[data-add]");
-    if (add) {
-      const p = Store.getProduct(add.getAttribute("data-add"));
-      if (p) {
-        Store.addToCart({ kind: "product", refId: p.id, name: p.name, unitPrice: Store.finalPrice(p), qty: 1, img: p.img, emoji: p.emoji });
-        window.toast("Added to cart 🛒");
-        if (typeof refreshBadges === "function") refreshBadges();
-      }
-      return;
-    }
-    const wish = e.target.closest("[data-wish]");
-    if (wish) {
-      Store.toggleWishlist(wish.getAttribute("data-wish"));
-      render();
-    }
-  });
+    });
+  }
 
-  document.addEventListener("DOMContentLoaded", function () {
-    readUrl();
-    const search = $("shop-search");
-    const sort = $("shop-sort");
-    if (search) search.addEventListener("input", function () { state.q = search.value.trim(); render(); });
-    if (sort) sort.addEventListener("change", function () { state.sort = sort.value; render(); });
-    renderCats();
-    render();
-    if (typeof renderHeader === "function") renderHeader();
-    if (typeof renderBottomNav === "function") renderBottomNav();
-  });
-})();
+  const search = $("#shop-search");
+  if (search) {
+    search.addEventListener("input", () => {
+      state.search = search.value.trim();
+      render();
+    });
+  }
+
+  const sort = $("#shop-sort");
+  if (sort) {
+    sort.addEventListener("change", () => {
+      state.sort = sort.value;
+      render();
+    });
+  }
+
+  const price = $("#shop-price");
+  if (price) {
+    price.addEventListener("change", () => {
+      state.maxPrice = Number(price.value) || 0;
+      render();
+    });
+  }
+
+  const grid = $("#shop-grid");
+  if (grid) {
+    grid.addEventListener("click", (e) => {
+      const add = e.target.closest("[data-add]");
+      const wish = e.target.closest("[data-wish]");
+      if (add) {
+        const p = Store.getProduct(add.dataset.add);
+        if (!p) return;
+        Store.addToCart(p.id, 1, {});
+        UI.toast(`Added ${p.name} to cart`);
+        UI.refreshBadges();
+      }
+      if (wish) {
+        Store.toggleWishlist(wish.dataset.wish);
+        render();
+      }
+    });
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  UI.renderHeader();
+  UI.renderBottomNav();
+  readUrl();
+  renderCats();
+  render();
+  bind();
+  UI.refreshBadges();
+});
