@@ -1,26 +1,20 @@
-/* ShopBloomie store: all data lives in localStorage. Replace with a real API later. */
+/* ShopBloomie.pk — shared data layer (localStorage). */
 window.Store = (function () {
-  "use strict";
-
-  var KEYS = {
+  const KEYS = {
     products: "sb_products",
     cart: "sb_cart",
     customItems: "sb_custom_items",
     wishlist: "sb_wishlist",
     users: "sb_users",
     session: "sb_session",
-    orders: "sb_orders",
-    coupons: "sb_coupons",
+    logs: "sb_logs",
     reviews: "sb_reviews",
-    notifications: "sb_notifications",
-    addresses: "sb_addresses",
     settings: "sb_settings",
-    logs: "sb_logs"
   };
 
   function read(key, fallback) {
     try {
-      var raw = localStorage.getItem(key);
+      const raw = localStorage.getItem(key);
       return raw === null ? fallback : JSON.parse(raw);
     } catch (e) {
       return fallback;
@@ -31,34 +25,38 @@ window.Store = (function () {
     localStorage.setItem(key, JSON.stringify(value));
   }
 
-  function uid() {
-    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  function uid(prefix) {
+    return (prefix || "id") + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   }
 
   /* ---------- Products ---------- */
   function getProducts() {
-    if (!localStorage.getItem(KEYS.products) && typeof sbSeed === "function") {
-      write(KEYS.products, sbSeed());
+    let list = read(KEYS.products, null);
+    if (!list) {
+      list = (typeof sbSeed === "function" ? sbSeed() : []);
+      write(KEYS.products, list);
     }
-    return read(KEYS.products, []);
+    return list;
   }
 
   function getProduct(id) {
-    return getProducts().find(function (p) { return p.id === id; }) || null;
+    return getProducts().find((p) => p.id === id) || null;
   }
 
   function saveProducts(list) {
     write(KEYS.products, list);
   }
 
+  /* Final unit price after a percentage discount. */
   function finalPrice(p) {
-    if (!p) return 0;
-    var base = Number(p.price) || 0;
-    var disc = Number(p.discount) || 0;
-    return Math.round(base * (1 - disc / 100));
+    const discount = Number(p.discount) || 0;
+    return Math.round(Number(p.price) * (1 - discount / 100));
   }
 
-  /* ---------- Cart ---------- */
+  /* ---------- Cart ----------
+     Each line: { key, kind: "product"|"custom", refId, name, unitPrice,
+                  qty, img, options: {...}, lineTotal }
+     Custom gifts live in their own store (customItems) and are referenced by refId. */
   function getCart() {
     return read(KEYS.cart, []);
   }
@@ -67,41 +65,42 @@ window.Store = (function () {
     write(KEYS.cart, cart);
   }
 
-  /*
-    Product cart line:  { id, qty, opts: { msg, wrap } }
-    Custom gift line:   { custom: true, customId, qty }
-  */
-  function addToCart(productId, qty, opts) {
-    var cart = getCart();
-    qty = Math.max(1, Number(qty) || 1);
-    opts = opts || {};
-    var msg = opts.msg || "";
-    var wrap = opts.wrap || "";
-    var existing = cart.find(function (l) {
-      return !l.custom && l.id === productId &&
-        (l.opts ? l.opts.msg : "") === msg &&
-        (l.opts ? l.opts.wrap : "") === wrap;
-    });
+  function addToCart(line) {
+    const cart = getCart();
+    const qty = Math.max(1, Number(line.qty) || 1);
+    const options = line.options || {};
+    const optKey = JSON.stringify(options);
+    const existing = cart.find((c) => c.kind === line.kind && c.refId === line.refId && JSON.stringify(c.options || {}) === optKey);
     if (existing) {
       existing.qty += qty;
     } else {
-      cart.push({ id: productId, qty: qty, opts: { msg: msg, wrap: wrap } });
+      cart.push({
+        key: uid("line"),
+        kind: line.kind || "product",
+        refId: line.refId,
+        name: line.name,
+        unitPrice: Number(line.unitPrice) || 0,
+        qty: qty,
+        img: line.img || "",
+        emoji: line.emoji || "🎁",
+        options: options,
+      });
     }
     saveCart(cart);
     return cart;
   }
 
-  function updateQty(index, qty) {
-    var cart = getCart();
-    if (!cart[index]) return cart;
-    cart[index].qty = Math.max(1, Number(qty) || 1);
+  function updateQty(key, qty) {
+    const cart = getCart();
+    const item = cart.find((c) => c.key === key);
+    if (!item) return cart;
+    item.qty = Math.max(1, Number(qty) || 1);
     saveCart(cart);
     return cart;
   }
 
-  function removeFromCart(index) {
-    var cart = getCart();
-    cart.splice(index, 1);
+  function removeFromCart(key) {
+    const cart = getCart().filter((c) => c.key !== key);
     saveCart(cart);
     return cart;
   }
@@ -111,7 +110,7 @@ window.Store = (function () {
   }
 
   function cartCount() {
-    return getCart().reduce(function (sum, l) { return sum + (Number(l.qty) || 0); }, 0);
+    return getCart().reduce((n, c) => n + c.qty, 0);
   }
 
   /* ---------- Custom gifts (Build Your Own Gift) ---------- */
@@ -124,22 +123,20 @@ window.Store = (function () {
   }
 
   function addCustomItem(item) {
-    var list = getCustomItems();
-    var entry = {
-      id: "cust_" + uid(),
-      name: item.name || "Custom Gift",
-      price: Number(item.price) || 0,
-      message: item.message || "",
-      color: item.color || "",
-      wrap: item.wrap || "",
-      emoji: item.emoji || "🎁"
-    };
-    list.push(entry);
+    const list = getCustomItems();
+    const saved = Object.assign({ id: uid("custom"), createdAt: Date.now() }, item);
+    list.push(saved);
     saveCustomItems(list);
-    var cart = getCart();
-    cart.push({ custom: true, customId: entry.id, qty: 1 });
-    saveCart(cart);
-    return entry;
+    addToCart({
+      kind: "custom",
+      refId: saved.id,
+      name: saved.name,
+      unitPrice: saved.price,
+      qty: 1,
+      emoji: "🎀",
+      options: { message: saved.message || "", color: saved.color || "" },
+    });
+    return saved;
   }
 
   /* ---------- Wishlist ---------- */
@@ -148,40 +145,47 @@ window.Store = (function () {
   }
 
   function isWished(id) {
-    return getWishlist().indexOf(id) !== -1;
+    return getWishlist().includes(id);
   }
 
   function toggleWishlist(id) {
-    var list = getWishlist();
-    var idx = list.indexOf(id);
-    if (idx === -1) list.push(id); else list.splice(idx, 1);
+    let list = getWishlist();
+    list = list.includes(id) ? list.filter((x) => x !== id) : list.concat(id);
     write(KEYS.wishlist, list);
-    return idx === -1;
+    return list;
   }
 
-  /* ---------- Users / auth (local demo) ---------- */
-  function getUsers() { return read(KEYS.users, []); }
-  function saveUsers(list) { write(KEYS.users, list); }
-  function currentUser() { return read(KEYS.session, null); }
+  /* ---------- Users / auth (demo) ---------- */
+  function getUsers() {
+    return read(KEYS.users, []);
+  }
+
+  function saveUsers(list) {
+    write(KEYS.users, list);
+  }
+
+  function currentUser() {
+    const session = read(KEYS.session, null);
+    if (!session) return null;
+    return getUsers().find((u) => u.id === session.userId) || null;
+  }
 
   function login(email, password) {
-    var user = getUsers().find(function (u) {
-      return u.email === email && u.password === password;
-    });
+    const user = getUsers().find((u) => u.email.toLowerCase() === String(email).toLowerCase() && u.password === password);
     if (!user) return null;
-    write(KEYS.session, { id: user.id, name: user.name, email: user.email, role: user.role });
+    write(KEYS.session, { userId: user.id, at: Date.now() });
     logActivity("login", user.email);
     return user;
   }
 
-  function register(name, email, password) {
-    var users = getUsers();
-    if (users.some(function (u) { return u.email === email; })) return null;
-    var user = { id: uid(), name: name, email: email, password: password, role: "customer" };
+  function register(data) {
+    const users = getUsers();
+    if (users.some((u) => u.email.toLowerCase() === String(data.email).toLowerCase())) return null;
+    const user = { id: uid("user"), role: "customer", createdAt: Date.now(), name: data.name, email: data.email, password: data.password };
     users.push(user);
     saveUsers(users);
-    write(KEYS.session, { id: user.id, name: user.name, email: user.email, role: user.role });
-    logActivity("register", email);
+    write(KEYS.session, { userId: user.id, at: Date.now() });
+    logActivity("register", user.email);
     return user;
   }
 
@@ -189,50 +193,58 @@ window.Store = (function () {
     localStorage.removeItem(KEYS.session);
   }
 
-  function hasPermission(role) {
-    var user = currentUser();
-    return !!user && (user.role === role || user.role === "super_admin");
+  function hasPermission(perm) {
+    const user = currentUser();
+    if (!user) return false;
+    if (user.role === "superadmin") return true;
+    if (user.role === "admin") return perm !== "superadmin";
+    return false;
   }
 
-  /* ---------- Logs ---------- */
-  function getLogs() { return read(KEYS.logs, []); }
+  /* ---------- Activity logs ---------- */
+  function getLogs() {
+    return read(KEYS.logs, []);
+  }
 
   function logActivity(action, detail) {
-    var logs = getLogs();
-    logs.unshift({ id: uid(), action: action, detail: detail || "", at: new Date().toISOString() });
-    write(KEYS.logs, logs.slice(0, 200));
+    const logs = getLogs();
+    logs.unshift({ id: uid("log"), action: action, detail: detail || "", at: Date.now() });
+    write(KEYS.logs, logs.slice(0, 500));
   }
 
   /* ---------- Reviews ---------- */
-  function getReviews() { return read(KEYS.reviews, []); }
+  function getReviews() {
+    return read(KEYS.reviews, []);
+  }
 
-  function addReview(productId, author, rating, text) {
-    var list = getReviews();
-    list.push({ id: uid(), productId: productId, author: author, rating: rating, text: text, at: new Date().toISOString() });
+  function addReview(review) {
+    const list = getReviews();
+    list.unshift(Object.assign({ id: uid("rev"), at: Date.now() }, review));
     write(KEYS.reviews, list);
+    return list;
   }
 
   /* ---------- Settings / shipping ---------- */
   function getSettings() {
     return read(KEYS.settings, {
       currency: "PKR",
-      freeShippingOver: 3000,
-      shippingFee: 250,
-      wrapFee: 150
+      freeShippingOver: 5000,
+      shippingCities: { Karachi: 150, Lahore: 180, Islamabad: 200, Other: 250 },
+      codEnabled: true,
     });
   }
 
-  function saveSettings(s) { write(KEYS.settings, s); }
+  function saveSettings(s) {
+    write(KEYS.settings, s);
+  }
 
-  function shippingFor(subtotal) {
-    var s = getSettings();
-    return subtotal >= s.freeShippingOver ? 0 : s.shippingFee;
+  function shippingFor(city, subtotal) {
+    const s = getSettings();
+    if (subtotal >= s.freeShippingOver) return 0;
+    return s.shippingCities[city] != null ? s.shippingCities[city] : s.shippingCities.Other;
   }
 
   return {
-    KEYS: KEYS,
-    read: read,
-    write: write,
     uid: uid,
     getProducts: getProducts,
     getProduct: getProduct,
@@ -264,17 +276,6 @@ window.Store = (function () {
     addReview: addReview,
     getSettings: getSettings,
     saveSettings: saveSettings,
-    shippingFor: shippingFor
+    shippingFor: shippingFor,
   };
 })();
-
-// Global shortcuts used by the page scripts (store.js is loaded before them).
-var getProducts = Store.getProducts, getProduct = Store.getProduct, saveProducts = Store.saveProducts;
-var finalPrice = Store.finalPrice, getCart = Store.getCart, saveCart = Store.saveCart;
-var addToCart = Store.addToCart, updateQty = Store.updateQty, removeFromCart = Store.removeFromCart;
-var clearCart = Store.clearCart, cartCount = Store.cartCount;
-var getCustomItems = Store.getCustomItems, saveCustomItems = Store.saveCustomItems, addCustomItem = Store.addCustomItem;
-var getWishlist = Store.getWishlist, isWished = Store.isWished, toggleWishlist = Store.toggleWishlist;
-var currentUser = Store.currentUser, login = Store.login, register = Store.register, logout = Store.logout;
-var hasPermission = Store.hasPermission, getReviews = Store.getReviews, addReview = Store.addReview;
-var getSettings = Store.getSettings, shippingFor = Store.shippingFor, uid = Store.uid;

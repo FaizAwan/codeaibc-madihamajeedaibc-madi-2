@@ -1,41 +1,61 @@
-// Build Your Own Gift: price preview and add a custom item to the cart.
+/* ShopBloomie.pk — Build Your Own Gift. Custom gifts are stored in their own
+   cart entry (customItems), never in the shared product list. */
 (function () {
-  const form = document.getElementById("design-form");
-  const base = document.getElementById("d-base");
-  const wrap = document.getElementById("d-wrap");
-  const total = document.getElementById("d-total");
-  const money = (n) => "PKR " + Number(n).toLocaleString("en-PK");
+  const Store = window.Store;
+  const $ = function (id) { return document.getElementById(id); };
 
-  const update = () => {
-    total.textContent = money(Number(base.value) + Number(wrap.value));
-  };
-  base.addEventListener("change", update);
-  wrap.addEventListener("change", update);
-  update();
+  function money(n) {
+    return "PKR " + Number(n).toLocaleString("en-PK");
+  }
 
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const label = base.options[base.selectedIndex].text.split("–")[0].trim();
-    const custom = {
-      id: "custom-" + uid(),
-      name: "Custom: " + label + " (" + document.getElementById("d-color").value + ")",
-      category: "Custom",
-      price: Number(base.value) + Number(wrap.value),
-      emoji: "🎀",
-      bg: "#f3e8ff",
-      message: document.getElementById("d-msg").value,
-    };
-    const products = getProducts();
-    products.push(custom);
-    saveProducts(products);
-    addToCart(custom.id, 1);
-    toast("Custom gift added 🎀");
-    refreshBadges();
-    form.reset();
+  function selectedLabel(select) {
+    const opt = select.options[select.selectedIndex];
+    return opt ? opt.getAttribute("data-label") || opt.textContent : "";
+  }
+
+  function update() {
+    const base = Number($("d-base").value) || 0;
+    const wrap = Number($("d-wrap").value) || 0;
+    const total = $("d-total");
+    if (total) total.textContent = money(base + wrap);
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    ["d-base", "d-wrap", "d-color"].forEach(function (id) {
+      const el = $(id);
+      if (el) el.addEventListener("change", update);
+    });
     update();
-  });
 
-  renderHeader && renderHeader();
-  renderBottomNav && renderBottomNav();
-  refreshBadges();
+    const form = $("design-form");
+    if (form) {
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        const baseSel = $("d-base");
+        const wrapSel = $("d-wrap");
+        const colorSel = $("d-color");
+        const msg = $("d-msg").value.trim();
+        const base = Number(baseSel.value) || 0;
+        const wrap = Number(wrapSel.value) || 0;
+
+        Store.addCustomItem({
+          name: selectedLabel(baseSel) + " — " + selectedLabel(colorSel),
+          base: selectedLabel(baseSel),
+          color: selectedLabel(colorSel),
+          wrap: selectedLabel(wrapSel),
+          message: msg,
+          price: base + wrap,
+        });
+
+        window.toast("Custom gift added to cart 🎀");
+        if (typeof refreshBadges === "function") refreshBadges();
+        form.reset();
+        update();
+      });
+    }
+
+    if (typeof renderHeader === "function") renderHeader();
+    if (typeof renderBottomNav === "function") renderBottomNav();
+    if (typeof refreshBadges === "function") refreshBadges();
+  });
 })();

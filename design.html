@@ -1,47 +1,57 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Build Your Own Gift · ShopBloomie.pk</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Build Your Own Gift — ShopBloomie.pk</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div id="site-header"></div>
-  <main class="shell">
-    <section class="section-head">
-      <h1>Build Your Own Gift</h1>
-      <p>Pick a base, a message and a wrap. We craft it just for them 🎀</p>
+  <header id="site-header" class="site-header"></header>
+
+  <main class="container">
+    <section class="page-head">
+      <h1>Build Your Own Gift 🎀</h1>
+      <p class="muted">Pick a base, a colour and a message. We will handcraft it for you.</p>
     </section>
+
     <form id="design-form" class="card design-form">
-      <label class="field">Gift base
-        <select id="d-base" class="select">
-          <option value="500">Flower bouquet – PKR 500</option>
-          <option value="750">Chocolate bouquet – PKR 750</option>
-          <option value="1200">Gift hamper – PKR 1,200</option>
-          <option value="300">Keychain set – PKR 300</option>
+      <label class="field">Base gift
+        <select id="d-base">
+          <option value="1500" data-label="Crochet keychain set">Crochet keychain set — PKR 1500</option>
+          <option value="2500" data-label="Flower bouquet">Flower bouquet — PKR 2500</option>
+          <option value="3500" data-label="Chocolate bouquet">Chocolate bouquet — PKR 3500</option>
+          <option value="4500" data-label="Customized gift box">Customized gift box — PKR 4500</option>
         </select>
       </label>
+
       <label class="field">Colour theme
-        <select id="d-color" class="select">
-          <option>Blush pink</option><option>Lavender</option><option>Cream & gold</option>
+        <select id="d-color">
+          <option value="Pink" data-label="Pink">Pastel pink</option>
+          <option value="Lavender" data-label="Lavender">Lavender</option>
+          <option value="Cream" data-label="Cream">Cream & gold</option>
         </select>
       </label>
-      <label class="field">Message on card
-        <input id="d-msg" type="text" maxlength="120" placeholder="Write something sweet…">
-      </label>
-      <label class="field">Wrap
-        <select id="d-wrap" class="select">
-          <option value="0">Standard</option>
-          <option value="250">Luxury wrap (+PKR 250)</option>
+
+      <label class="field">Wrapping
+        <select id="d-wrap">
+          <option value="0" data-label="No wrapping">No wrapping</option>
+          <option value="150" data-label="Pastel tissue wrap">Pastel tissue wrap — +PKR 150</option>
+          <option value="350" data-label="Luxe ribbon box">Luxe ribbon box — +PKR 350</option>
         </select>
       </label>
-      <div class="design-total">Total: <strong id="d-total">PKR 500</strong></div>
-      <button class="btn btn-primary" type="submit">Add Custom Gift to Cart</button>
+
+      <label class="field">Your message
+        <textarea id="d-msg" rows="3" maxlength="160" placeholder="Happy birthday, Sara! 🌸"></textarea>
+      </label>
+
+      <p class="design-total">Total: <strong id="d-total">PKR 0</strong></p>
+      <button class="btn btn-primary" type="submit">Add custom gift to cart 🛒</button>
     </form>
   </main>
-  <div id="bottom-nav"></div>
-  <div id="toast-wrap" class="toast-wrap"></div>
+
+  <nav id="bottom-nav" class="bottom-nav" aria-label="Mobile"></nav>
+
   <script src="js/data.js"></script>
   <script src="js/store.js"></script>
   <script src="js/ui.js"></script>

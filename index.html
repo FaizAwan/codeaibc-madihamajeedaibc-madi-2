@@ -1,39 +1,57 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ShopBloomie.pk · Little Gifts, Endless Happiness 🌸</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShopBloomie.pk — Little Gifts, Endless Happiness! 🌸</title>
+  <meta name="description" content="ShopBloomie.pk — handmade keychains, flower, money and chocolate bouquets, and custom gift boxes across Pakistan.">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div id="site-header"></div>
-  <main class="shell">
+  <header id="site-header" class="site-header"></header>
+
+  <main class="container">
     <section class="hero card">
-      <div>
-        <span class="badge">Handmade in Pakistan</span>
-        <h1>Little Gifts, Endless Happiness! 🌸</h1>
-        <p>Crochet & resin keychains, flower and chocolate bouquets, money bouquets and custom hampers, delivered across Pakistan.</p>
+      <div class="hero-text">
+        <p class="eyebrow">Handmade with love 🌷</p>
+        <h1>Little Gifts, <span class="accent">Endless Happiness!</span> 🌸</h1>
+        <p class="lead">Handmade keychains, bouquets and custom gift boxes, delivered across Pakistan with Cash on Delivery.</p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="shop.html">Shop Gifts</a>
+          <a class="btn btn-primary" href="shop.html">Shop Now</a>
           <a class="btn" href="design.html">Build Your Own Gift</a>
         </div>
       </div>
-      <div class="hero-art">🌷🎁🍫</div>
+      <div class="hero-art" aria-hidden="true"><span>🌸</span><span>🎀</span><span>🍫</span></div>
     </section>
-    <section class="section-head"><h2>Shop by Category</h2></section>
-    <div id="categories" class="grid"></div>
-    <section class="section-head"><h2>Featured Gifts</h2><a href="shop.html">See all →</a></section>
-    <div id="products" class="grid"></div>
-    <section class="section-head"><h2>Collections</h2></section>
-    <div id="collections" class="grid"></div>
-    <section class="section-head"><h2>Happy Customers</h2></section>
-    <div id="reviews" class="grid"></div>
-    <section class="section-head"><h2>From Our Gallery</h2></section>
-    <div id="gallery" class="grid"></div>
+
+    <section class="section">
+      <h2 class="section-title">Shop by Category</h2>
+      <div id="home-categories" class="grid-cats"></div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">Featured Gifts</h2>
+      <div id="home-products" class="grid-products"></div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">Gift Collections</h2>
+      <div id="home-collections" class="grid-collections"></div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">Happy Customers</h2>
+      <div id="home-reviews" class="grid-reviews"></div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">Gallery</h2>
+      <div id="home-gallery" class="grid-gallery"></div>
+    </section>
   </main>
-  <div id="bottom-nav"></div>
-  <div id="toast-wrap" class="toast-wrap"></div>
+
+  <nav id="bottom-nav" class="bottom-nav" aria-label="Mobile"></nav>
+
   <script src="js/data.js"></script>
   <script src="js/store.js"></script>
   <script src="js/ui.js"></script>

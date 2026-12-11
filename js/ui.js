@@ -1,8 +1,8 @@
-/* Shared UI helpers for ShopBloomie. Loaded after store.js. */
+/* ShopBloomie.pk — shared UI helpers. Requires js/store.js (window.Store). */
 (function () {
-  "use strict";
+  const Store = window.Store;
 
-  /* Escape text before inserting it with innerHTML. */
+  /* Escape text before inserting into innerHTML. */
   function escapeHtml(value) {
     return String(value == null ? "" : value)
       .replace(/&/g, "&amp;")
@@ -12,141 +12,119 @@
       .replace(/'/g, "&#39;");
   }
 
-  /* Render an image when a URL or data URI is provided, otherwise the emoji. */
-  function productMedia(p) {
-    if (p && p.img && /^(https?:|data:image|\.{0,2}\/|[\w-]+\/)/.test(p.img)) {
-      return '<img src="' + escapeHtml(p.img) + '" alt="' + escapeHtml(p.name) + '" loading="lazy">';
+  /* Image when a URL/data URI exists, otherwise the emoji fallback. */
+  function productMedia(p, cls) {
+    const css = cls || "media";
+    if (p && p.img) {
+      return '<img class="' + css + '" src="' + escapeHtml(p.img) + '" alt="' + escapeHtml(p.name) + '" loading="lazy">';
     }
-    return '<span class="emoji" aria-hidden="true">' + escapeHtml((p && p.emoji) || "🎁") + "</span>";
+    return '<span class="' + css + ' media-emoji" aria-hidden="true">' + escapeHtml((p && p.emoji) || "🎁") + "</span>";
   }
 
   function activeKey() {
-    var path = (location.pathname.split("/").pop() || "index.html").toLowerCase();
-    if (path === "" || path === "index.html") return "home";
-    if (path.indexOf("shop") === 0) return "shop";
-    if (path.indexOf("design") === 0) return "design";
-    if (path.indexOf("cart") === 0) return "cart";
-    return path.replace(".html", "");
+    const file = (location.pathname.split("/").pop() || "index.html").toLowerCase();
+    if (file === "" || file === "index.html") return "home";
+    if (file.indexOf("shop") === 0) return "shop";
+    if (file.indexOf("design") === 0) return "design";
+    if (file.indexOf("cart") === 0) return "cart";
+    return "";
   }
 
   function renderHeader() {
-    var host = document.getElementById("site-header");
-    if (!host) return;
-    var user = Store.currentUser();
-    host.innerHTML =
+    const el = document.getElementById("site-header");
+    if (!el) return;
+    const user = Store.currentUser();
+    el.innerHTML =
       '<div class="header-inner">' +
-        '<a class="brand" href="index.html" aria-label="ShopBloomie home">' +
-          '<span class="brand-mark">🌸</span>' +
-          '<span class="brand-text">ShopBloomie<span class="brand-tld">.pk</span></span>' +
-        "</a>" +
-        '<nav class="main-nav" aria-label="Main">' +
-          '<a href="index.html">Home</a>' +
-          '<a href="shop.html">Shop</a>' +
-          '<a href="design.html">Build Your Own</a>' +
-        "</nav>" +
-        '<form class="search" role="search" action="shop.html" method="get">' +
-          '<input type="search" name="q" placeholder="Search keychains, bouquets…" aria-label="Search">' +
-        "</form>" +
-        '<div class="header-actions">' +
-          '<a class="icon-btn" href="wishlist.html" aria-label="Wishlist">♡<span class="badge" id="wish-badge" hidden>0</span></a>' +
-          '<a class="icon-btn" href="cart.html" aria-label="Cart">🛍<span class="badge" id="cart-badge" hidden>0</span></a>' +
-          (user
-            ? '<a class="icon-btn" href="profile.html" aria-label="Profile">👤</a>'
-            : '<a class="btn btn-sm btn-primary" href="login.html">Login</a>') +
-        "</div>" +
-      "</div>";
+      '<a class="brand" href="index.html"><span class="brand-logo">🌸</span><span>ShopBloomie<span class="brand-tld">.pk</span></span></a>' +
+      '<form class="search" action="shop.html" method="get" role="search">' +
+      '<input type="search" name="q" placeholder="Search keychains, bouquets, hampers…" aria-label="Search">' +
+      "</form>" +
+      '<nav class="header-actions" aria-label="Main">' +
+      '<a class="icon-btn" href="shop.html" title="Shop" aria-label="Shop">🛍️</a>' +
+      '<a class="icon-btn" href="design.html" title="Build your gift" aria-label="Build your gift">🎀</a>' +
+      '<span class="badge-wrap"><a class="icon-btn" href="cart.html" title="Cart" aria-label="Cart">🛒</a><span class="badge" data-badge="cart">0</span></span>' +
+      '<span class="badge-wrap"><a class="icon-btn" href="wishlist.html" title="Wishlist" aria-label="Wishlist">💗</a><span class="badge" data-badge="wish">0</span></span>' +
+      (user
+        ? '<a class="btn btn-sm" href="account.html">' + escapeHtml(user.name) + "</a>"
+        : '<a class="btn btn-sm btn-primary" href="login.html">Login</a>') +
+      "</nav></div>";
   }
 
   function renderBottomNav() {
-    var host = document.getElementById("bottom-nav");
-    if (!host) return;
-    var current = activeKey();
-    var items = [
+    const el = document.getElementById("bottom-nav");
+    if (!el) return;
+    const key = activeKey();
+    const items = [
       { key: "home", href: "index.html", icon: "🏠", label: "Home" },
-      { key: "shop", href: "shop.html", icon: "🛍", label: "Shop" },
+      { key: "shop", href: "shop.html", icon: "🛍️", label: "Shop" },
       { key: "design", href: "design.html", icon: "🎀", label: "Design" },
-      { key: "cart", href: "cart.html", icon: "🧺", label: "Cart" }
+      { key: "cart", href: "cart.html", icon: "🛒", label: "Cart" },
     ];
-    host.className = "bottom-nav";
-    host.innerHTML = items.map(function (it) {
-      return '<a href="' + it.href + '" class="' + (it.key === current ? "active" : "") + '">' +
-        '<span class="nav-icon">' + it.icon + "</span>" +
-        '<span class="nav-label">' + it.label + "</span></a>";
-    }).join("");
+    el.innerHTML = items
+      .map(function (i) {
+        return '<a href="' + i.href + '" class="' + (i.key === key ? "active" : "") + '"><span>' + i.icon + "</span><small>" + i.label + "</small></a>";
+      })
+      .join("");
   }
 
-  function setBadge(id, count) {
-    var el = document.getElementById(id);
-    if (!el) return;
-    el.textContent = count;
-    el.hidden = !count;
+  function setBadge(name, value) {
+    document.querySelectorAll('[data-badge="' + name + '"]').forEach(function (b) {
+      b.textContent = value;
+      b.classList.toggle("show", Number(value) > 0);
+    });
   }
 
   function refreshBadges() {
-    setBadge("cart-badge", Store.cartCount());
-    setBadge("wish-badge", Store.getWishlist().length);
+    setBadge("cart", Store.cartCount());
+    setBadge("wish", Store.getWishlist().length);
   }
 
-  /* Toast notifications in #toast-wrap (created on demand). */
   function toast(message) {
-    var wrap = document.getElementById("toast-wrap");
+    let wrap = document.getElementById("toast-wrap");
     if (!wrap) {
       wrap = document.createElement("div");
       wrap.id = "toast-wrap";
       wrap.className = "toast-wrap";
-      wrap.setAttribute("aria-live", "polite");
       document.body.appendChild(wrap);
     }
-    var el = document.createElement("div");
-    el.className = "toast";
-    el.textContent = message;
-    wrap.appendChild(el);
-    setTimeout(function () { el.classList.add("out"); }, 2200);
-    setTimeout(function () { el.remove(); }, 2600);
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.textContent = message;
+    wrap.appendChild(t);
+    setTimeout(function () {
+      t.classList.add("out");
+      setTimeout(function () {
+        t.remove();
+      }, 300);
+    }, 2400);
   }
 
-  /* Simple modal. Returns a close function. */
   function openModal(title, bodyHtml) {
-    var overlay = document.createElement("div");
+    const overlay = document.createElement("div");
     overlay.className = "modal-overlay";
     overlay.innerHTML =
-      '<div class="modal card" role="dialog" aria-modal="true">' +
-        '<button class="modal-close" aria-label="Close">×</button>' +
-        "<h3>" + escapeHtml(title) + "</h3>" +
-        '<div class="modal-body">' + bodyHtml + "</div>" +
-      "</div>";
+      '<div class="modal card">' +
+      '<button class="modal-close" aria-label="Close">✕</button>' +
+      '<h3>' + escapeHtml(title) + "</h3>" +
+      '<div class="modal-body">' + bodyHtml + "</div></div>";
     document.body.appendChild(overlay);
-    function close() { overlay.remove(); }
+    function close() {
+      overlay.remove();
+    }
     overlay.addEventListener("click", function (e) {
-      if (e.target === overlay || e.target.classList.contains("modal-close")) close();
+      if (e.target === overlay) close();
     });
-    return close;
+    overlay.querySelector(".modal-close").addEventListener("click", close);
+    return { el: overlay, close: close };
   }
 
-  window.UI = {
-    escapeHtml: escapeHtml,
-    productMedia: productMedia,
-    renderHeader: renderHeader,
-    renderBottomNav: renderBottomNav,
-    refreshBadges: refreshBadges,
-    setBadge: setBadge,
-    toast: toast,
-    openModal: openModal
-  };
-
-  // Global shortcuts used by the page scripts.
   window.escapeHtml = escapeHtml;
   window.productMedia = productMedia;
   window.renderHeader = renderHeader;
   window.renderBottomNav = renderBottomNav;
+  window.setBadge = setBadge;
   window.refreshBadges = refreshBadges;
   window.toast = toast;
   window.openModal = openModal;
-
-  // Initialise the shared chrome on every page.
-  document.addEventListener("DOMContentLoaded", function () {
-    renderHeader();
-    renderBottomNav();
-    refreshBadges();
-  });
 })();
