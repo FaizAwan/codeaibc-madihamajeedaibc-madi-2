@@ -1,126 +1,115 @@
-/* ShopBloomie.pk — homepage. Fills index.html containers. */
-(function () {
-  const Store = window.Store;
-  const $ = function (id) { return document.getElementById(id); };
+// Home page: product grid, categories, collections, reviews and gallery.
+// Category names must match SB_CATEGORIES in js/data.js exactly.
+const $ = (sel, root = document) => root.querySelector(sel);
+const money = (n) => "PKR " + Number(n).toLocaleString("en-PK");
 
-  function money(n) {
-    return "PKR " + Number(n).toLocaleString("en-PK");
+const HOME_CATEGORIES = ["Keychains", "Bouquets", "Gift Boxes", "Accessories"];
+
+function productCard(p) {
+  const price = Store.finalPrice(p);
+  const wished = Store.isWished(p.id);
+  return `
+    <article class="card product-card">
+      <a href="product.html?id=${encodeURIComponent(p.id)}" class="product-link">
+        ${productMedia(p)}
+        <h3>${escapeHtml(p.name)}</h3>
+      </a>
+      <div class="price">${money(price)}${p.discount ? ` <small>-${p.discount}%</small>` : ""}</div>
+      <div class="card-actions">
+        <button class="btn btn-sm btn-primary" data-add="${escapeHtml(p.id)}" ${p.stock <= 0 ? "disabled" : ""}>
+          ${p.stock <= 0 ? "Sold out" : "Add to cart"}
+        </button>
+        <button class="icon-btn" data-wish="${escapeHtml(p.id)}" aria-label="Wishlist">${wished ? "♥" : "♡"}</button>
+      </div>
+    </article>`;
+}
+
+function renderProducts() {
+  const grid = $("#home-products");
+  if (!grid) return;
+  const products = Store.getProducts();
+  grid.innerHTML = products.map(productCard).join("");
+}
+
+function renderCategories() {
+  const wrap = $("#home-categories");
+  if (!wrap) return;
+  wrap.innerHTML = HOME_CATEGORIES.map((c) => `
+    <a class="card category-card" href="shop.html?cat=${encodeURIComponent(c)}">
+      <strong>${escapeHtml(c)}</strong>
+    </a>`).join("");
+}
+
+function renderCollections() {
+  const wrap = $("#home-collections");
+  if (!wrap) return;
+  const collections = [
+    { title: "Everyday Keepsakes", text: "Small gifts for any day." },
+    { title: "Celebrations", text: "Bouquets and boxes for big moments." },
+  ];
+  wrap.innerHTML = collections.map((c) => `
+    <div class="card">
+      <h3>${escapeHtml(c.title)}</h3>
+      <p>${escapeHtml(c.text)}</p>
+    </div>`).join("");
+}
+
+function renderReviews() {
+  const wrap = $("#home-reviews");
+  if (!wrap) return;
+  const reviews = Store.getReviews().slice(0, 3);
+  if (!reviews.length) {
+    wrap.innerHTML = `<p class="muted">No reviews yet.</p>`;
+    return;
+  }
+  wrap.innerHTML = reviews.map((r) => `
+    <div class="card review-card">
+      <div class="stars">${"★".repeat(Number(r.rating) || 0)}</div>
+      <p>${escapeHtml(r.text || "")}</p>
+      <small>${escapeHtml(r.name || "Customer")}</small>
+    </div>`).join("");
+}
+
+function renderGallery() {
+  const wrap = $("#home-gallery");
+  if (!wrap) return;
+  wrap.innerHTML = Store.getProducts().slice(0, 6).map((p) => `
+    <a class="gallery-item" href="product.html?id=${encodeURIComponent(p.id)}">
+      ${productMedia(p)}
+    </a>`).join("");
+}
+
+// Full render, used once on page load.
+function renderAll() {
+  renderHeader();
+  renderBottomNav();
+  renderProducts();
+  renderCategories();
+  renderCollections();
+  renderReviews();
+  renderGallery();
+  refreshBadges();
+}
+
+document.addEventListener("click", (e) => {
+  const addBtn = e.target.closest("[data-add]");
+  if (addBtn) {
+    const product = Store.getProduct(addBtn.dataset.add);
+    if (!product) return;
+    Store.addToCart(product.id, 1, {}, Store.finalPrice(product));
+    refreshBadges();
+    toast("Added to cart");
+    return;
   }
 
-  function productCard(p) {
-    const price = Store.finalPrice(p);
-    const wished = Store.isWished(p.id);
-    return (
-      '<article class="card product-card">' +
-      '<a href="product.html?id=' + encodeURIComponent(p.id) + '" class="product-media">' + window.productMedia(p, "media") + "</a>" +
-      '<div class="product-body">' +
-      '<p class="cat">' + window.escapeHtml(p.category) + "</p>" +
-      '<h3><a href="product.html?id=' + encodeURIComponent(p.id) + '">' + window.escapeHtml(p.name) + "</a></h3>" +
-      '<p class="price">' + money(price) + (p.discount ? ' <s class="muted">' + money(p.price) + "</s>" : "") + "</p>" +
-      '<div class="product-actions">' +
-      '<button class="icon-btn' + (wished ? " on" : "") + '" data-wish="' + window.escapeHtml(p.id) + '" aria-label="Wishlist">' + (wished ? "💗" : "🤍") + "</button>" +
-      '<button class="btn btn-sm btn-primary" data-add="' + window.escapeHtml(p.id) + '">Add to cart</button>' +
-      "</div></div></article>"
-    );
-  }
-
-  function renderProducts() {
-    const el = $("home-products");
-    if (!el) return;
-    const featured = Store.getProducts().filter(function (p) { return p.featured && p.category !== "Custom"; }).slice(0, 8);
-    el.innerHTML = featured.map(productCard).join("");
-  }
-
-  function renderCategories() {
-    const el = $("home-categories");
-    if (!el) return;
-    const cats = [
-      { name: "Keychains", emoji: "🔑" },
-      { name: "Bouquets", emoji: "💐" },
-      { name: "Gift Boxes", emoji: "🎁" },
-      { name: "Accessories", emoji: "🎀" },
-    ];
-    el.innerHTML = cats
-      .map(function (c) {
-        return '<a class="card cat-card" href="shop.html?cat=' + encodeURIComponent(c.name) + '"><span class="cat-emoji">' + c.emoji + "</span><strong>" + window.escapeHtml(c.name) + "</strong></a>";
-      })
-      .join("");
-  }
-
-  function renderCollections() {
-    const el = $("home-collections");
-    if (!el) return;
-    const items = [
-      { title: "Bouquets for Her", text: "Flower, money and chocolate bouquets", emoji: "💐" },
-      { title: "Keychain Love", text: "Crochet and resin keychains", emoji: "🔑" },
-      { title: "Hamper Happiness", text: "Ready-made gift hampers", emoji: "🧺" },
-    ];
-    el.innerHTML = items
-      .map(function (i) {
-        return '<div class="card collection-card"><span class="collection-emoji">' + i.emoji + "</span><h3>" + window.escapeHtml(i.title) + "</h3><p class=\"muted\">" + window.escapeHtml(i.text) + "</p></div>";
-      })
-      .join("");
-  }
-
-  function renderReviews() {
-    const el = $("home-reviews");
-    if (!el) return;
-    let reviews = Store.getReviews();
-    if (!reviews.length) {
-      reviews = [
-        { name: "Ayesha K.", rating: 5, text: "The keychains are adorable and packed beautifully!" },
-        { name: "Hamza R.", rating: 5, text: "Ordered a money bouquet for my sister. She loved it." },
-        { name: "Mariam S.", rating: 4, text: "Fast delivery to Lahore with Cash on Delivery." },
-      ];
-    }
-    el.innerHTML = reviews
-      .slice(0, 6)
-      .map(function (r) {
-        const stars = "★".repeat(Number(r.rating) || 5);
-        return '<div class="card review-card"><p class="stars">' + stars + "</p><p>" + window.escapeHtml(r.text) + '</p><strong>— ' + window.escapeHtml(r.name) + "</strong></div>";
-      })
-      .join("");
-  }
-
-  function renderGallery() {
-    const el = $("home-gallery");
-    if (!el) return;
-    const picks = Store.getProducts().filter(function (p) { return p.category !== "Custom"; }).slice(0, 6);
-    el.innerHTML = picks
-      .map(function (p) {
-        return '<a class="gallery-item" href="product.html?id=' + encodeURIComponent(p.id) + '">' + window.productMedia(p, "media") + "</a>";
-      })
-      .join("");
-  }
-
-  function renderAll() {
+  // Wishlist toggles only redraw the product grid and badges. Reviews and
+  // gallery do not change, so they are not rebuilt.
+  const wishBtn = e.target.closest("[data-wish]");
+  if (wishBtn) {
+    Store.toggleWishlist(wishBtn.dataset.wish);
     renderProducts();
-    renderCategories();
-    renderCollections();
-    renderReviews();
-    renderGallery();
-    if (typeof renderHeader === "function") renderHeader();
-    if (typeof renderBottomNav === "function") renderBottomNav();
-    if (typeof refreshBadges === "function") refreshBadges();
+    refreshBadges();
   }
+});
 
-  document.addEventListener("click", function (e) {
-    const add = e.target.closest("[data-add]");
-    if (add) {
-      const p = Store.getProduct(add.getAttribute("data-add"));
-      if (p) {
-        Store.addToCart({ kind: "product", refId: p.id, name: p.name, unitPrice: Store.finalPrice(p), qty: 1, img: p.img, emoji: p.emoji });
-        window.toast("Added to cart 🛒");
-        if (typeof refreshBadges === "function") refreshBadges();
-      }
-      return;
-    }
-    const wish = e.target.closest("[data-wish]");
-    if (wish) {
-      Store.toggleWishlist(wish.getAttribute("data-wish"));
-      renderAll();
-    }
-  });
-
-  document.addEventListener("DOMContentLoaded", renderAll);
-})();
+document.addEventListener("DOMContentLoaded", renderAll);
