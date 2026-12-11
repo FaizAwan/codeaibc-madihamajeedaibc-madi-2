@@ -1,222 +1,280 @@
-/* ShopBloomie.pk – data layer: cart, wishlist, auth, orders, coupons.
-   Everything is stored in localStorage so the app works fully in the preview. */
+/* ShopBloomie store: all data lives in localStorage. Replace with a real API later. */
+window.Store = (function () {
+  "use strict";
 
-const Store = (() => {
-  const read = (key, fallback) => {
+  var KEYS = {
+    products: "sb_products",
+    cart: "sb_cart",
+    customItems: "sb_custom_items",
+    wishlist: "sb_wishlist",
+    users: "sb_users",
+    session: "sb_session",
+    orders: "sb_orders",
+    coupons: "sb_coupons",
+    reviews: "sb_reviews",
+    notifications: "sb_notifications",
+    addresses: "sb_addresses",
+    settings: "sb_settings",
+    logs: "sb_logs"
+  };
+
+  function read(key, fallback) {
     try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
+      var raw = localStorage.getItem(key);
+      return raw === null ? fallback : JSON.parse(raw);
     } catch (e) {
-      console.error("Storage read failed:", key, e);
       return fallback;
     }
-  };
+  }
 
-  const write = (key, value) => {
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
-    } catch (e) {
-      console.error("Storage write failed:", key, e);
-    }
-  };
+  function write(key, value) {
+    localStorage.setItem(key, JSON.stringify(value));
+  }
 
-  const uid = (prefix) => prefix + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
 
   /* ---------- Products ---------- */
-  const getProducts = () => read(SB_KEYS.products, []);
-  const getProduct = (id) => getProducts().find(p => p.id === id) || null;
-  const saveProducts = (list) => write(SB_KEYS.products, list);
+  function getProducts() {
+    if (!localStorage.getItem(KEYS.products) && typeof sbSeed === "function") {
+      write(KEYS.products, sbSeed());
+    }
+    return read(KEYS.products, []);
+  }
 
-  const finalPrice = (p) => (p.salePrice && p.salePrice < p.price) ? p.salePrice : p.price;
+  function getProduct(id) {
+    return getProducts().find(function (p) { return p.id === id; }) || null;
+  }
+
+  function saveProducts(list) {
+    write(KEYS.products, list);
+  }
+
+  function finalPrice(p) {
+    if (!p) return 0;
+    var base = Number(p.price) || 0;
+    var disc = Number(p.discount) || 0;
+    return Math.round(base * (1 - disc / 100));
+  }
 
   /* ---------- Cart ---------- */
-  const getCart = () => read(SB_KEYS.cart, []);
-  const saveCart = (items) => {
-    write(SB_KEYS.cart, items);
-    window.dispatchEvent(new CustomEvent("sb:cart"));
-  };
+  function getCart() {
+    return read(KEYS.cart, []);
+  }
 
-  const addToCart = (item) => {
-    const cart = getCart();
-    const key = JSON.stringify([item.productId, item.color || "", item.size || "", item.personal || "", item.message || "", item.wrap || false]);
-    const existing = cart.find(c => c.key === key);
+  function saveCart(cart) {
+    write(KEYS.cart, cart);
+  }
+
+  /*
+    Product cart line:  { id, qty, opts: { msg, wrap } }
+    Custom gift line:   { custom: true, customId, qty }
+  */
+  function addToCart(productId, qty, opts) {
+    var cart = getCart();
+    qty = Math.max(1, Number(qty) || 1);
+    opts = opts || {};
+    var msg = opts.msg || "";
+    var wrap = opts.wrap || "";
+    var existing = cart.find(function (l) {
+      return !l.custom && l.id === productId &&
+        (l.opts ? l.opts.msg : "") === msg &&
+        (l.opts ? l.opts.wrap : "") === wrap;
+    });
     if (existing) {
-      existing.qty += item.qty || 1;
+      existing.qty += qty;
     } else {
-      cart.push({ ...item, key, qty: item.qty || 1 });
+      cart.push({ id: productId, qty: qty, opts: { msg: msg, wrap: wrap } });
     }
     saveCart(cart);
     return cart;
-  };
+  }
 
-  const updateQty = (key, qty) => {
-    let cart = getCart();
-    cart = cart.map(c => c.key === key ? { ...c, qty: Math.max(1, qty) } : c);
+  function updateQty(index, qty) {
+    var cart = getCart();
+    if (!cart[index]) return cart;
+    cart[index].qty = Math.max(1, Number(qty) || 1);
     saveCart(cart);
-  };
+    return cart;
+  }
 
-  const removeFromCart = (key) => saveCart(getCart().filter(c => c.key !== key));
-  const clearCart = () => saveCart([]);
-  const cartCount = () => getCart().reduce((sum, c) => sum + c.qty, 0);
+  function removeFromCart(index) {
+    var cart = getCart();
+    cart.splice(index, 1);
+    saveCart(cart);
+    return cart;
+  }
+
+  function clearCart() {
+    saveCart([]);
+  }
+
+  function cartCount() {
+    return getCart().reduce(function (sum, l) { return sum + (Number(l.qty) || 0); }, 0);
+  }
+
+  /* ---------- Custom gifts (Build Your Own Gift) ---------- */
+  function getCustomItems() {
+    return read(KEYS.customItems, []);
+  }
+
+  function saveCustomItems(list) {
+    write(KEYS.customItems, list);
+  }
+
+  function addCustomItem(item) {
+    var list = getCustomItems();
+    var entry = {
+      id: "cust_" + uid(),
+      name: item.name || "Custom Gift",
+      price: Number(item.price) || 0,
+      message: item.message || "",
+      color: item.color || "",
+      wrap: item.wrap || "",
+      emoji: item.emoji || "🎁"
+    };
+    list.push(entry);
+    saveCustomItems(list);
+    var cart = getCart();
+    cart.push({ custom: true, customId: entry.id, qty: 1 });
+    saveCart(cart);
+    return entry;
+  }
 
   /* ---------- Wishlist ---------- */
-  const getWishlist = () => read(SB_KEYS.wishlist, []);
-  const isWished = (id) => getWishlist().includes(id);
-  const toggleWishlist = (id) => {
-    let list = getWishlist();
-    list = list.includes(id) ? list.filter(x => x !== id) : [...list, id];
-    write(SB_KEYS.wishlist, list);
-    window.dispatchEvent(new CustomEvent("sb:wishlist"));
-    return list.includes(id);
-  };
+  function getWishlist() {
+    return read(KEYS.wishlist, []);
+  }
 
-  /* ---------- Auth ---------- */
-  const getUsers = () => read(SB_KEYS.users, []);
-  const saveUsers = (list) => write(SB_KEYS.users, list);
-  const currentUser = () => read(SB_KEYS.user, null);
+  function isWished(id) {
+    return getWishlist().indexOf(id) !== -1;
+  }
 
-  const login = (email, password) => {
-    const user = getUsers().find(u => u.email.toLowerCase() === email.toLowerCase() && u.password === password);
-    if (!user) return { ok: false, error: "Invalid email or password." };
-    write(SB_KEYS.user, user);
+  function toggleWishlist(id) {
+    var list = getWishlist();
+    var idx = list.indexOf(id);
+    if (idx === -1) list.push(id); else list.splice(idx, 1);
+    write(KEYS.wishlist, list);
+    return idx === -1;
+  }
+
+  /* ---------- Users / auth (local demo) ---------- */
+  function getUsers() { return read(KEYS.users, []); }
+  function saveUsers(list) { write(KEYS.users, list); }
+  function currentUser() { return read(KEYS.session, null); }
+
+  function login(email, password) {
+    var user = getUsers().find(function (u) {
+      return u.email === email && u.password === password;
+    });
+    if (!user) return null;
+    write(KEYS.session, { id: user.id, name: user.name, email: user.email, role: user.role });
     logActivity("login", user.email);
-    return { ok: true, user };
-  };
+    return user;
+  }
 
-  const register = ({ name, email, phone, password }) => {
-    const users = getUsers();
-    if (users.some(u => u.email.toLowerCase() === email.toLowerCase())) {
-      return { ok: false, error: "This email is already registered." };
-    }
-    const user = { id: uid("u"), name, email, phone, password, role: "customer" };
+  function register(name, email, password) {
+    var users = getUsers();
+    if (users.some(function (u) { return u.email === email; })) return null;
+    var user = { id: uid(), name: name, email: email, password: password, role: "customer" };
     users.push(user);
     saveUsers(users);
-    write(SB_KEYS.user, user);
+    write(KEYS.session, { id: user.id, name: user.name, email: user.email, role: user.role });
     logActivity("register", email);
-    return { ok: true, user };
-  };
+    return user;
+  }
 
-  const logout = () => {
-    localStorage.removeItem(SB_KEYS.user);
-    window.dispatchEvent(new CustomEvent("sb:auth"));
-  };
+  function logout() {
+    localStorage.removeItem(KEYS.session);
+  }
 
-  const hasPermission = (perm) => {
-    const user = currentUser();
-    if (!user) return false;
-    const role = SB_ADMIN_ROLES[user.role];
-    if (!role) return false;
-    return role.permissions.includes("*") || role.permissions.includes(perm);
-  };
+  function hasPermission(role) {
+    var user = currentUser();
+    return !!user && (user.role === role || user.role === "super_admin");
+  }
 
-  /* ---------- Validation ---------- */
-  const isValidPkPhone = (phone) => /^03\d{9}$/.test((phone || "").replace(/[\s-]/g, ""));
-  const normalizePhone = (phone) => (phone || "").replace(/[\s-]/g, "");
+  /* ---------- Logs ---------- */
+  function getLogs() { return read(KEYS.logs, []); }
 
-  /* ---------- Coupons ---------- */
-  const getCoupons = () => read(SB_KEYS.coupons, []);
-  const saveCoupons = (list) => write(SB_KEYS.coupons, list);
-
-  const findCoupon = (code) => getCoupons().find(c => c.active && c.code.toLowerCase() === (code || "").trim().toLowerCase()) || null;
-
-  const couponDiscount = (coupon, subtotal) => {
-    if (!coupon || subtotal < coupon.minSubtotal) return 0;
-    if (coupon.type === "percent") return Math.round(subtotal * coupon.value / 100);
-    return Math.min(coupon.value, subtotal);
-  };
-
-  /* ---------- Shipping ---------- */
-  const shippingFor = (city, subtotal) => {
-    const settings = getSettings();
-    if (subtotal >= settings.freeShippingAbove) return 0;
-    return SB_CITY_SHIPPING[city] ?? SB_CITY_SHIPPING["Other cities"];
-  };
-
-  /* ---------- Orders ---------- */
-  const getOrders = () => read(SB_KEYS.orders, []);
-  const saveOrders = (list) => write(SB_KEYS.orders, list);
-
-  const placeOrder = (order) => {
-    const orders = getOrders();
-    const record = {
-      id: "SB-" + (1001 + orders.length),
-      date: new Date().toISOString(),
-      status: "Processing",
-      timeline: ["Processing"],
-      ...order
-    };
-    orders.unshift(record);
-    saveOrders(orders);
-    addNotification("Order " + record.id + " placed successfully. Thank you! 🎀");
-    logActivity("order", record.id);
-    clearCart();
-    return record;
-  };
-
-  const updateOrderStatus = (id, status) => {
-    const orders = getOrders().map(o => {
-      if (o.id !== id) return o;
-      const timeline = o.timeline.includes(status) ? o.timeline : [...o.timeline, status];
-      return { ...o, status, timeline };
-    });
-    saveOrders(orders);
-    addNotification("Order " + id + " is now: " + status);
-  };
-
-  /* ---------- Addresses ---------- */
-  const getAddresses = () => read(SB_KEYS.addresses, []);
-  const saveAddress = (addr) => {
-    const list = getAddresses();
-    list.push({ id: uid("a"), ...addr });
-    write(SB_KEYS.addresses, list);
-    return list;
-  };
-  const removeAddress = (id) => write(SB_KEYS.addresses, getAddresses().filter(a => a.id !== id));
-
-  /* ---------- Notifications ---------- */
-  const getNotifications = () => read(SB_KEYS.notifications, []);
-  const addNotification = (text) => {
-    const list = getNotifications();
-    list.unshift({ id: uid("n"), text, date: new Date().toISOString(), read: false });
-    write(SB_KEYS.notifications, list.slice(0, 50));
-    window.dispatchEvent(new CustomEvent("sb:notify"));
-  };
-  const markNotificationsRead = () => {
-    write(SB_KEYS.notifications, getNotifications().map(n => ({ ...n, read: true })));
-    window.dispatchEvent(new CustomEvent("sb:notify"));
-  };
+  function logActivity(action, detail) {
+    var logs = getLogs();
+    logs.unshift({ id: uid(), action: action, detail: detail || "", at: new Date().toISOString() });
+    write(KEYS.logs, logs.slice(0, 200));
+  }
 
   /* ---------- Reviews ---------- */
-  const getReviews = () => read(SB_KEYS.reviews, []);
-  const addReview = (review) => {
-    const list = getReviews();
-    list.unshift({ id: uid("r"), date: new Date().toISOString(), ...review });
-    write(SB_KEYS.reviews, list);
-  };
+  function getReviews() { return read(KEYS.reviews, []); }
 
-  /* ---------- Settings & logs ---------- */
-  const getSettings = () => ({ ...SB_SETTINGS_DEFAULT, ...read(SB_KEYS.settings, {}) });
-  const saveSettings = (s) => write(SB_KEYS.settings, s);
-  const getLogs = () => read(SB_KEYS.logs, []);
-  const logActivity = (action, detail) => {
-    const logs = getLogs();
-    logs.unshift({ id: uid("l"), action, detail, date: new Date().toISOString(), by: (currentUser() || {}).email || "guest" });
-    write(SB_KEYS.logs, logs.slice(0, 200));
-  };
+  function addReview(productId, author, rating, text) {
+    var list = getReviews();
+    list.push({ id: uid(), productId: productId, author: author, rating: rating, text: text, at: new Date().toISOString() });
+    write(KEYS.reviews, list);
+  }
+
+  /* ---------- Settings / shipping ---------- */
+  function getSettings() {
+    return read(KEYS.settings, {
+      currency: "PKR",
+      freeShippingOver: 3000,
+      shippingFee: 250,
+      wrapFee: 150
+    });
+  }
+
+  function saveSettings(s) { write(KEYS.settings, s); }
+
+  function shippingFor(subtotal) {
+    var s = getSettings();
+    return subtotal >= s.freeShippingOver ? 0 : s.shippingFee;
+  }
 
   return {
-    uid, read, write,
-    getProducts, getProduct, saveProducts, finalPrice,
-    getCart, saveCart, addToCart, updateQty, removeFromCart, clearCart, cartCount,
-    getWishlist, isWished, toggleWishlist,
-    getUsers, saveUsers, currentUser, login, register, logout, hasPermission,
-    isValidPkPhone, normalizePhone,
-    getCoupons, saveCoupons, findCoupon, couponDiscount,
-    shippingFor,
-    getOrders, saveOrders, placeOrder, updateOrderStatus,
-    getAddresses, saveAddress, removeAddress,
-    getNotifications, addNotification, markNotificationsRead,
-    getReviews, addReview,
-    getSettings, saveSettings, getLogs, logActivity
+    KEYS: KEYS,
+    read: read,
+    write: write,
+    uid: uid,
+    getProducts: getProducts,
+    getProduct: getProduct,
+    saveProducts: saveProducts,
+    finalPrice: finalPrice,
+    getCart: getCart,
+    saveCart: saveCart,
+    addToCart: addToCart,
+    updateQty: updateQty,
+    removeFromCart: removeFromCart,
+    clearCart: clearCart,
+    cartCount: cartCount,
+    getCustomItems: getCustomItems,
+    saveCustomItems: saveCustomItems,
+    addCustomItem: addCustomItem,
+    getWishlist: getWishlist,
+    isWished: isWished,
+    toggleWishlist: toggleWishlist,
+    getUsers: getUsers,
+    saveUsers: saveUsers,
+    currentUser: currentUser,
+    login: login,
+    register: register,
+    logout: logout,
+    hasPermission: hasPermission,
+    getLogs: getLogs,
+    logActivity: logActivity,
+    getReviews: getReviews,
+    addReview: addReview,
+    getSettings: getSettings,
+    saveSettings: saveSettings,
+    shippingFor: shippingFor
   };
 })();
+
+// Global shortcuts used by the page scripts (store.js is loaded before them).
+var getProducts = Store.getProducts, getProduct = Store.getProduct, saveProducts = Store.saveProducts;
+var finalPrice = Store.finalPrice, getCart = Store.getCart, saveCart = Store.saveCart;
+var addToCart = Store.addToCart, updateQty = Store.updateQty, removeFromCart = Store.removeFromCart;
+var clearCart = Store.clearCart, cartCount = Store.cartCount;
+var getCustomItems = Store.getCustomItems, saveCustomItems = Store.saveCustomItems, addCustomItem = Store.addCustomItem;
+var getWishlist = Store.getWishlist, isWished = Store.isWished, toggleWishlist = Store.toggleWishlist;
+var currentUser = Store.currentUser, login = Store.login, register = Store.register, logout = Store.logout;
+var hasPermission = Store.hasPermission, getReviews = Store.getReviews, addReview = Store.addReview;
+var getSettings = Store.getSettings, shippingFor = Store.shippingFor, uid = Store.uid;
