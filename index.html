@@ -3,134 +3,37 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ShopBloomie.pk – Little Gifts, Endless Happiness</title>
-  <meta name="description" content="ShopBloomie.pk – premium handmade gifts, keychains, crochet flowers, bouquets and hampers across Pakistan.">
+  <title>ShopBloomie.pk · Little Gifts, Endless Happiness 🌸</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-
-  <header id="site-header"></header>
-
+  <div id="site-header"></div>
   <main class="shell">
-
-    <!-- Hero -->
-    <section class="hero fade-in">
+    <section class="hero card">
       <div>
-        <span class="hero-tag">New Season · Handmade with Love</span>
-        <h1>Make Every Moment Bloom! 🌷</h1>
-        <p class="sub">Thoughtful handmade gifts, created with love.</p>
-        <div class="cta">
-          <a class="btn btn-primary" href="#collections">Explore Collection</a>
-          <a class="btn" href="shop.html">Shop Now</a>
-          <a class="btn btn-soft" href="design.html">Design Your Dream Gift 🎁</a>
+        <span class="badge">Handmade in Pakistan</span>
+        <h1>Little Gifts, Endless Happiness! 🌸</h1>
+        <p>Crochet & resin keychains, flower and chocolate bouquets, money bouquets and custom hampers, delivered across Pakistan.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="shop.html">Shop Gifts</a>
+          <a class="btn" href="design.html">Build Your Own Gift</a>
         </div>
       </div>
-      <div class="hero-art">
-        <img src="https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=900&q=80" alt="Handmade flower bouquet">
-      </div>
+      <div class="hero-art">🌷🎁🍫</div>
     </section>
-
-    <!-- Categories -->
-    <section class="section" id="categories">
-      <div class="section-head">
-        <div>
-          <h2>Shop by Categories</h2>
-          <p>Find the perfect little something for everyone you love.</p>
-        </div>
-        <a href="shop.html">View all →</a>
-      </div>
-      <div class="grid" id="category-grid"></div>
-    </section>
-
-    <!-- Special Gift Deals -->
-    <section class="section">
-      <div class="deal-banner">
-        <div>
-          <h3>Special Gift Deals 🎀</h3>
-          <p>Bundle a keychain, a bouquet and a mini surprise — save more on every hamper.</p>
-        </div>
-        <a class="btn btn-primary" href="shop.html">Grab the Deal</a>
-      </div>
-    </section>
-
-    <!-- Trending -->
-    <section class="section">
-      <div class="section-head">
-        <div>
-          <h2>Trending Products</h2>
-          <p>What everyone is gifting right now.</p>
-        </div>
-        <a href="shop.html">See more →</a>
-      </div>
-      <div class="grid" id="trending-grid"></div>
-    </section>
-
-    <!-- Best Sellers -->
-    <section class="section">
-      <div class="section-head">
-        <div>
-          <h2>Best Sellers</h2>
-          <p>Our most-loved handmade favourites.</p>
-        </div>
-        <a href="shop.html">See more →</a>
-      </div>
-      <div class="grid" id="bestseller-grid"></div>
-    </section>
-
-    <!-- New Arrivals -->
-    <section class="section">
-      <div class="section-head">
-        <div>
-          <h2>New Arrivals</h2>
-          <p>Fresh from our craft table.</p>
-        </div>
-        <a href="shop.html">See more →</a>
-      </div>
-      <div class="grid" id="new-grid"></div>
-    </section>
-
-    <!-- Featured Collections -->
-    <section class="section" id="collections">
-      <div class="section-head">
-        <div>
-          <h2>Featured Collections</h2>
-          <p>Curated sets for every occasion.</p>
-        </div>
-      </div>
-      <div class="grid" id="collection-grid"></div>
-    </section>
-
-    <!-- Customer Reviews -->
-    <section class="section">
-      <div class="section-head">
-        <div>
-          <h2>Customer Reviews</h2>
-          <p>Kind words from our lovely customers.</p>
-        </div>
-      </div>
-      <div class="grid" id="review-grid"></div>
-    </section>
-
-    <!-- Instagram-style gallery -->
-    <section class="section">
-      <div class="section-head">
-        <div>
-          <h2>@shopbloomie.pk</h2>
-          <p>Moments from our studio on Instagram.</p>
-        </div>
-      </div>
-      <div class="gallery" id="gallery"></div>
-    </section>
-
+    <section class="section-head"><h2>Shop by Category</h2></section>
+    <div id="categories" class="grid"></div>
+    <section class="section-head"><h2>Featured Gifts</h2><a href="shop.html">See all →</a></section>
+    <div id="products" class="grid"></div>
+    <section class="section-head"><h2>Collections</h2></section>
+    <div id="collections" class="grid"></div>
+    <section class="section-head"><h2>Happy Customers</h2></section>
+    <div id="reviews" class="grid"></div>
+    <section class="section-head"><h2>From Our Gallery</h2></section>
+    <div id="gallery" class="grid"></div>
   </main>
-
-  <footer class="site-footer shell">
-    <div class="sig">ShopBloomie.pk 🌸</div>
-    <div>Made with Love, Wrapped with Bloom! · Pakistan-wide delivery · WhatsApp support</div>
-  </footer>
-
   <div id="bottom-nav"></div>
-
+  <div id="toast-wrap" class="toast-wrap"></div>
   <script src="js/data.js"></script>
   <script src="js/store.js"></script>
   <script src="js/ui.js"></script>

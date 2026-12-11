@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shop · ShopBloomie.pk</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+  <main class="shell">
+    <section class="section-head">
+      <h1>Shop All Gifts</h1>
+      <p>Handmade keychains, bouquets, hampers and cute accessories.</p>
+    </section>
+    <div class="shop-tools">
+      <input id="shop-search" class="search" type="search" placeholder="Search gifts…">
+      <select id="shop-sort" class="select">
+        <option value="new">Newest</option>
+        <option value="low">Price: Low to High</option>
+        <option value="high">Price: High to Low</option>
+      </select>
+    </div>
+    <div id="shop-cats" class="chip-row"></div>
+    <div id="shop-grid" class="grid"></div>
+  </main>
+  <div id="bottom-nav"></div>
+  <div id="toast-wrap" class="toast-wrap"></div>
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/pages/shop.js"></script>
+</body>
+</html>
